@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 使用问题 / 讨论
+    url: https://github.com/shuaijizhi/google-ping-widget#readme
+    about: 先看 README 里的「已知限制」和「测的是什么」两节，很多疑问那里已经写了

@@ -1,0 +1,99 @@
+name: Bug 报告 / Bug report
+description: 报告程序运行异常、显示错误或测量不准确
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请尽量填完整，尤其是诊断信息那一段 —— 它能帮我快速定位问题。
+
+        **测量结果偶尔跳红是正常现象**（网络波动、代理断开），只有在持续失败时才算 bug。
+
+  - type: checkboxes
+    id: precheck
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已经搜索过已有的 Issue，没有发现重复问题
+          required: true
+        - label: 我用的是最新版本（已 `git pull` 或重新下载）
+          required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 问题现象
+      description: 发生了什么？你期望发生什么？
+      placeholder: |
+        例如：小组件一直显示"连接失败"，但我用浏览器能正常打开 google.com。
+        期望显示正常的延迟数字。
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 双击 启动延迟小组件.vbs
+        2. 右键 → 刷新间隔 → 1 秒
+        3. 等待约 30 秒后出现……
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 诊断信息（重要）
+      description: |
+        请在 PowerShell 里运行下面这行命令，把**完整输出**粘贴到这里。
+
+        ```powershell
+        py GooglePingWidget.pyw --measure
+        ```
+
+        它只做一次测量并打印目标地址和耗时，不会修改任何文件。
+      placeholder: |
+        例如：
+        目标: https://www.google.com/generate_204
+        HTTP 204 / 204  →  首次 1620.5 ms，第二发 241.4 ms
+
+        或者失败时的报错全文：
+        失败: SSLError: [SSL: UNEXPECTED_EOF_WHILE_READING] ...
+      render: text
+    validations:
+      required: true
+
+  - type: input
+    id: network
+    attributes:
+      label: 网络环境
+      description: 是否使用代理？什么类型的代理？
+      placeholder: 例如：直连 / Clash 系统代理 / 公司 HTTP 代理 / 不适用
+    validations:
+      required: false
+
+  - type: textarea
+    id: env
+    attributes:
+      label: 环境信息
+      description: |
+        在 PowerShell 里运行下面两行也可以。删掉任何你不想公开的路径。
+      placeholder: |
+        - Windows 版本：Windows 11 25H2 (build 26200)
+        - Python 版本（py --version）：3.14.3
+        - 显示缩放比例：150%
+        - 窗口大小档位：标准
+        - 刷新间隔：2 秒
+    validations:
+      required: false
+
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: 截图或日志（可选）
+      description: |
+        拖拽图片到这里即可。
+        如果有崩溃日志，请贴出 `%APPDATA%\GooglePingWidget\error.log` 的内容。
+    validations:
+      required: false

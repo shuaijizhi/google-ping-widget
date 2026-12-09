@@ -1,0 +1,56 @@
+name: 功能请求 / Feature request
+description: 想要新功能，或者觉得现在的某个地方可以更好
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        欢迎提想法！说清「解决什么问题」比「加什么按钮」有用得多 —— 我可能有更合适的实现方式。
+
+  - type: checkboxes
+    id: precheck
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已经搜索过已有的 Issue，没有发现相同建议
+          required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你想解决什么问题
+      description: 描述你的使用场景和痛点，而不是直接给方案
+      placeholder: |
+        例如：我在多个显示器之间切换，小组件经常出现在已经拔掉的那块屏幕上，
+        得手动拖回来。
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 你希望怎么做
+      description: 有具体想法可以写，没有也没关系
+    validations:
+      required: false
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 你试过的替代方案
+      description: 现在是怎么凑合的？有没有别的工具解决了这个问题？
+    validations:
+      required: false
+
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 影响范围
+      description: 这个改动大概涉及多大？
+      options:
+        - 小改动（改个默认值、加个菜单项）
+        - 中等（一个新面板、新的测量方式）
+        - 较大（需要重构或者引入新的依赖）
+        - 不确定
+    validations:
+      required: false

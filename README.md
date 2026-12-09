@@ -1,61 +1,163 @@
 # Google Ping Widget
 
-A tiny always-on-top desktop widget that shows your live latency to Google — with a mini history graph, latency-based coloring, and proxy awareness.
+一个常驻置顶的 Windows 桌面小组件，实时显示到 Google 的网络延迟，带迷你历史曲线。
 
-Windows · Python 3.9+ · standard library only · no dependencies
+Windows · Python 3.9+ · 仅用标准库 · 零第三方依赖
 
-![preview](docs/preview.png)
+![预览](docs/preview.png)
 
-## Features
+---
+
+## 中文说明
+
+### 功能
+
+- **实时延迟**：每隔 1–30 秒测一次到 Google 的延迟
+- **历史曲线**：最近 34 次采样，最左最旧、最右最新
+  - 柱高 = 那一次的延迟，固定 0–700 ms 刻度（虚线是 350 ms 基准）
+  - 柱色 = 延迟档位：绿 <150 · 黄 <350 · 橙 <700 · 红 ≥700 ms
+- **自动配色**：大号数字按延迟变色，右侧显示这段历史的平均值
+- **跟随系统代理**：自动读取 Windows 代理设置，支持 HTTP CONNECT 隧道
+- **可缩放**：小 / 标准 / 大 / 特大四档，也能 `Ctrl` + 滚轮平滑缩放（0.7×–2.0×），重启后保持
+- **无边框圆角窗**，可置顶，支持半透明和闲置自动淡出
+- **记住**位置、大小、刷新间隔、目标地址
+- **开机自启**（写入 `HKCU\...\Run`）
+
+### 快速开始
+
+1. 安装 [Python 3.9+](https://www.python.org/downloads/)，安装时务必勾选 **Add python.exe to PATH**
+2. 双击 **`启动延迟小组件.vbs`**，它会静默启动，不会闪黑窗口
+
+小组件会出现在主屏右上角。
+
+### 操作
+
+| 操作 | 效果 |
+| --- | --- |
+| 左键拖动 | 移动窗口（位置会保存） |
+| 双击 | 立即测一次 |
+| 右键 | 打开菜单 |
+| `Ctrl` + 滚轮 | 缩放窗口 |
+
+### 右键菜单
+
+- **刷新间隔** —— 1 / 2 / 3 / 5 / 10 / 30 秒
+- **目标地址** —— Google 搜索 / Google 静态资源 / Google 香港 / 自定义 URL
+- **窗口大小** —— 小 / 标准 / 大 / 特大
+- **显示曲线** —— 开关历史柱状图
+- **窗口置顶** / **半透明** / **闲置时淡出**
+- **开机自启**
+- **重置到右上角** / **退出**
+
+### 竖着的柱状条是什么
+
+那是最近 **34 次**测量结果，**最左最旧、最右最新**，每次采样一根柱子。
+
+- **高度**代表那一次的延迟，刻度固定 0–700 ms
+- **颜色**代表档位：绿 <150 / 黄 <350 / 橙 <700 / 红 ≥700 ms
+- 某次连不上时，底部会画一根很矮的红条
+
+高度有时长有时短，就是网络延迟本身在波动。顶部大号数字是**最新一次**，右侧 `均 xxx` 是这段历史的平均值。
+
+### 测的是什么
+
+对 `https://www.google.com/generate_204` 发 HTTP GET，复用长连接，只计**一次往返**。
+该地址返回 `204 No Content` 且无正文，所以几乎就是纯网络延迟。
+
+几个关键设计：
+
+- **复用连接**。保持一条 keep-alive 连接反复使用，报出来的就是单次请求/响应往返。
+  新连接的第一发还要付 DNS + TCP + TLS 的开销，所以会被丢弃并重测一次。
+- **不是 ICMP ping**。直接 `ping` Google 经常被限速或走不同路径，而且无法反映代理是否通畅。
+  发 HTTP 请求测的是你实际使用时的延迟。
+- **支持代理**。自动读取 Windows 系统代理（含 `no_proxy` 例外列表和代理认证），
+  所以数字反映的是你真实访问 Google 的路径。
+- **失效连接会重试**。服务器和代理会悄悄关闭闲置的长连接，失败时会在新连接上重试一次，
+  而不是直接报红。
+
+### 颜色阈值
+
+| 颜色 | 延迟 |
+| --- | --- |
+| 绿 | < 150 ms |
+| 黄 | < 350 ms |
+| 橙 | < 700 ms |
+| 红 | ≥ 700 ms，或请求失败 |
+
+失败时会显示 `超时`、`DNS 失败`、`SSL 失败` 或 `连接失败`。
+
+### 命令行
+
+```powershell
+# 只在控制台测一次，不开窗口（排查网络问题时很有用）
+py GooglePingWidget.pyw --measure
+
+# 换一个目标地址
+py GooglePingWidget.pyw --measure --url=https://www.gstatic.com/generate_204
+```
+
+### 文件说明
+
+| 文件 | 作用 |
+| --- | --- |
+| `GooglePingWidget.pyw` | 全部代码，单文件，只用标准库 |
+| `启动延迟小组件.vbs` | 静默启动器（不闪控制台窗口） |
+
+### 配置与日志
+
+- 配置：`%APPDATA%\GooglePingWidget\config.json`
+- 崩溃日志：`%APPDATA%\GooglePingWidget\error.log`
+
+删掉配置文件即可恢复全部默认设置。
+
+### 已知限制
+
+- **仅支持 Windows**，因为用到了 `-transparentcolor`、注册表和 Win32 DPI 接口。
+- 需要本机装有 Python 3.9+。想做成不依赖 Python 的独立 exe，可以用 PyInstaller 打包。
+- 测的是到 Google 的延迟，**网络不通时会显示红色错误**，这是预期行为，不是程序 bug。
+- 在 4K + 高缩放比环境下如需调整，可用 `Ctrl` + 滚轮微调。
+
+### 环境
+
+在 Windows 11 25H2（build 26200）上开发，Python 3.14，100% 与 150% 显示缩放均验证通过。
+
+---
+
+## English
+
+A tiny always-on-top desktop widget that shows your live latency to Google — with a mini
+history graph, latency-based coloring, and proxy awareness.
+
+### Features
 
 - **Live latency** to Google, refreshed every 1–30 s
-- **History bars** — last 34 samples, oldest on the left, newest on the right
-  - bar height = latency on a fixed 0–700 ms scale (dashed guide line at 350 ms)
-  - bar color = latency tier: green <150 · yellow <350 · orange <700 · red ≥700 ms
-- **Auto color-coded** big number, plus a rolling average on the right
-- **Proxy aware** — follows Windows system proxy settings, including HTTP CONNECT tunnels
-- **Resizable** — Small / Standard / Large / Extra-large presets, or hold `Ctrl` and scroll for smooth zoom (0.7×–2.0×). Remembered across restarts.
+- **History bars** — last 34 samples, oldest left, newest right
+  - bar height = latency on a fixed 0–700 ms scale (dashed guide at 350 ms)
+  - bar color = tier: green <150 · yellow <350 · orange <700 · red ≥700 ms
+- **Auto color-coded** number, plus a rolling average
+- **Proxy aware** — follows Windows system proxy settings, including CONNECT tunnels
+- **Resizable** — Small / Standard / Large / Extra-large presets, or `Ctrl` + scroll for
+  smooth zoom (0.7×–2.0×). Remembered across restarts.
 - **Frameless, rounded, always-on-top**, optional translucency and idle fade-out
-- **Remembers** position, size, interval, and target across restarts
+- **Remembers** position, size, interval, and target
 - **Start with Windows** toggle (writes `HKCU\...\Run`)
 
-## Quick start
+### Quick start
 
-1. Install [Python 3.9+](https://www.python.org/downloads/) and tick **Add python.exe to PATH**.
-2. Double-click **`启动延迟小组件.vbs`** — it starts silently, with no console window.
+1. Install [Python 3.9+](https://www.python.org/downloads/) and tick **Add python.exe to PATH**
+2. Double-click **`启动延迟小组件.vbs`** — it starts silently, with no console window
 
 The widget appears in the top-right corner of your primary display.
 
-### Controls
-
-| Action | Result |
-| --- | --- |
-| Left-drag | Move the widget (position is saved) |
-| Double-click | Measure right now |
-| Right-click | Open the menu |
-| `Ctrl` + scroll wheel | Zoom in/out |
-
-### Menu
-
-- **Refresh interval** — 1 / 2 / 3 / 5 / 10 / 30 seconds
-- **Target** — Google Search / Google static / Google Hong Kong / custom URL
-- **Window size** — Small / Standard / Large / Extra-large
-- **Show graph** — toggle the history bars
-- **Always on top**, **Translucent**, **Fade when idle**
-- **Start with Windows**
-- **Reset position**, **Quit**
-
-## How latency is measured
+### How latency is measured
 
 The widget sends `GET https://www.google.com/generate_204` and times a single round trip.
-That endpoint returns `204 No Content` with an empty body, so nothing is downloaded and the
-number is close to pure network latency.
-
-Details that matter:
+That endpoint returns `204 No Content` with an empty body, so the number is close to pure
+network latency.
 
 - **Connection reuse.** One keep-alive connection is kept and reused, so the reported number
-  is a single request/response round trip. The very first request on a fresh connection also
-  pays for DNS + TCP + TLS, so it is discarded and re-measured.
+  is a single request/response round trip. The first request on a fresh connection also pays
+  for DNS + TCP + TLS, so it is discarded and re-measured.
 - **Not ICMP ping.** Plain `ping` to Google is frequently rate-limited or routed differently,
   and it does not reflect success over a proxy. An HTTP request measures what you actually use.
 - **Proxy support.** Windows system proxy settings are read automatically (including the
@@ -63,68 +165,24 @@ Details that matter:
 - **Stale connections are retried.** Servers and proxies silently drop idle keep-alive
   connections; a failed request is retried once on a fresh connection instead of showing red.
 
-### Color thresholds
-
-| Color | Latency |
-| --- | --- |
-| Green | < 150 ms |
-| Yellow | < 350 ms |
-| Orange | < 700 ms |
-| Red | ≥ 700 ms, or the request failed |
-
-Failures are reported as `超时` (timeout), `DNS 失败` (DNS failure), `SSL 失败` (TLS failure),
-or `连接失败` (connection failure).
-
-## Command line
+### Command line
 
 ```powershell
-# Measure once in the console, without opening a window (useful for debugging)
 py GooglePingWidget.pyw --measure
-
-# Measure against a different URL
 py GooglePingWidget.pyw --measure --url=https://www.gstatic.com/generate_204
 ```
 
-## Files
-
-| File | Purpose |
-| --- | --- |
-| `GooglePingWidget.pyw` | The whole application, single file, stdlib only |
-| `启动延迟小组件.vbs` | Silent launcher (no console flash) |
-
-## Configuration and logs
+### Configuration and logs
 
 - Config: `%APPDATA%\GooglePingWidget\config.json`
 - Crash log: `%APPDATA%\GooglePingWidget\error.log`
 
 Delete the config file to reset everything to defaults.
 
-## Notes
+### Limitations
 
 - Windows only, because it relies on `-transparentcolor`, the registry, and Win32 DPI APIs.
-- The `.pyw` extension is what makes Python start without a console window.
-- Tested on Windows 11 25H2 (build 26200) with Python 3.14.
-
----
-
-## 中文说明
-
-一个常驻置顶的桌面小组件，实时显示到 Google 的网络延迟，带迷你历史曲线。
-
-**启动**：双击 `启动延迟小组件.vbs`（不会闪黑窗口）。需要先装 Python 3.9+。
-
-**操作**：左键拖动移动 · 双击立即测一次 · 右键打开菜单 · `Ctrl` + 滚轮缩放。
-
-**竖着的柱状条**：最近 34 次测量结果，最左最旧、最右最新。柱高代表那一次的延迟
-（固定 0–700 ms 刻度，虚线是 350 ms 基准），颜色代表档位：绿 <150 / 黄 <350 /
-橙 <700 / 红 ≥700 ms。高度有时长有时短，就是网络延迟在波动。
-
-**窗口大小**：右键 → 窗口大小，可选 小 / 标准 / 大 / 特大；也能 `Ctrl` + 滚轮平滑缩放。
-
-**测的是什么**：对 `https://www.google.com/generate_204` 发 HTTP GET，复用长连接，
-只计一次往返。不是 ICMP ping，会跟随 Windows 系统代理，所以反映的是你实际访问 Google 的延迟。
-
-配置在 `%APPDATA%\GooglePingWidget\config.json`，删掉即可恢复默认。
+- Requires Python 3.9+ on the machine. Use PyInstaller if you want a standalone `.exe`.
 
 ## License
 
