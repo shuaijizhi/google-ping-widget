@@ -1,0 +1,9 @@
+# Normalize line endings so the .vbs launcher keeps working on checkout
+* text=auto
+
+*.pyw  text eol=crlf
+*.py   text eol=crlf
+*.vbs  text eol=crlf
+
+*.png  binary
+*.pdf  binary

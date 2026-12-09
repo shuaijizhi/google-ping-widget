@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# PyInstaller / build output
+build/
+dist/
+*.spec
+*.exe
+*.manifest
+
+# Runtime artifacts copied in by mistake (config lives in %APPDATA%)
+config.json
+error.log
+*.log
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+*~
+Thumbs.db
+desktop.ini
+.DS_Store
