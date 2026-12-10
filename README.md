@@ -17,6 +17,7 @@ Windows · Python 3.9+ · 仅用标准库 · 零第三方依赖
   - 柱高 = 那一次的延迟，固定 0–700 ms 刻度（虚线是 350 ms 基准）
   - 柱色 = 延迟档位：绿 <150 · 黄 <350 · 橙 <700 · 红 ≥700 ms
 - **自动配色**：大号数字按延迟变色，右侧显示这段历史的平均值
+- **公网出口 IP + 归属地**：底部显示当前 Google 看到的出口 IP 及其归属地（国家/省州/城市），走系统代理查询，每 5 分钟刷新一次，双击可立即刷新
 - **跟随系统代理**：自动读取 Windows 代理设置，支持 HTTP CONNECT 隧道
 - **可缩放**：小 / 标准 / 大 / 特大四档，也能 `Ctrl` + 滚轮平滑缩放（0.7×–2.0×），重启后保持
 - **无边框圆角窗**，可置顶，支持半透明和闲置自动淡出
@@ -45,6 +46,7 @@ Windows · Python 3.9+ · 仅用标准库 · 零第三方依赖
 - **目标地址** —— Google 搜索 / Google 静态资源 / Google 香港 / 自定义 URL
 - **窗口大小** —— 小 / 标准 / 大 / 特大
 - **显示曲线** —— 开关历史柱状图
+- **显示公网 IP** —— 开关底部的出口 IP 和归属地行
 - **窗口置顶** / **半透明** / **闲置时淡出**
 - **开机自启**
 - **重置到右上角** / **退出**
@@ -58,6 +60,34 @@ Windows · Python 3.9+ · 仅用标准库 · 零第三方依赖
 - 某次连不上时，底部会画一根很矮的红条
 
 高度有时长有时短，就是网络延迟本身在波动。顶部大号数字是**最新一次**，右侧 `均 xxx` 是这段历史的平均值。
+
+### 公网出口 IP 与归属地
+
+底部那一行显示的是 Google 看到的出口 IP，以及按这个 IP 反查出来的归属地。
+
+**IP 来源**（依次尝试，第一个成功即停）：
+
+| 服务 | 地址 |
+| --- | --- |
+| ipify | `https://api.ipify.org?format=json` |
+| ifconfig.me | `https://ifconfig.me/ip` |
+| icanhazip | `https://icanhazip.com` |
+
+**归属地来源**（同样依次尝试）：
+
+| 服务 | 地址 | 返回 |
+| --- | --- | --- |
+| VORE API | `https://api.vore.top/api/IPdata?ip=<ip>` | 中文国家/省州/城市 |
+| FreeIPAPI | `https://freeipapi.com/api/json/<ip>` | 英文，程序内置常见地名映射转中文 |
+
+两个关键点：
+
+- **归属地是按 IP 反查的，不是自查询**。代理常按域名分流，直接访问 `myip.ipip.net`
+  这类接口看到的出口可能和访问 Google 用的出口不是同一个；按已拿到的 IP 反查才准。
+- **全部走系统代理**，并遵守 `no_proxy` 例外列表。所有请求都在后台线程，失败只影响这一行，
+  不影响延迟测量。
+
+窗口窄的时候会自动降级：先去掉城市，再去掉省州，只留 `IP 1.2.3.4`，不会被裁字。
 
 ### 测的是什么
 
@@ -135,6 +165,7 @@ history graph, latency-based coloring, and proxy awareness.
   - bar height = latency on a fixed 0–700 ms scale (dashed guide at 350 ms)
   - bar color = tier: green <150 · yellow <350 · orange <700 · red ≥700 ms
 - **Auto color-coded** number, plus a rolling average
+- **Public exit IP + location** — the IP Google sees plus its country/region/city, refreshed every 5 minutes through the system proxy (double-click to refresh)
 - **Proxy aware** — follows Windows system proxy settings, including CONNECT tunnels
 - **Resizable** — Small / Standard / Large / Extra-large presets, or `Ctrl` + scroll for
   smooth zoom (0.7×–2.0×). Remembered across restarts.
@@ -164,6 +195,22 @@ network latency.
   `no_proxy` bypass list and proxy auth), so the number reflects your real path to Google.
 - **Stale connections are retried.** Servers and proxies silently drop idle keep-alive
   connections; a failed request is retried once on a fresh connection instead of showing red.
+
+### Public exit IP and location
+
+The bottom line shows the public IP that Google sees, followed by its location.
+
+- **IP sources** (tried in order): `api.ipify.org`, `ifconfig.me`, `icanhazip.com`
+- **Location sources** (tried in order): `api.vore.top` (returns Chinese names), then
+  `freeipapi.com` (English, mapped to Chinese by a small built-in table for common places)
+
+The location is looked up **for the IP we already have**, not by asking an echo service
+"who am I". Proxies often route by domain, so a self-query endpoint can report a different
+exit IP than the one reaching Google. Everything honors the Windows proxy settings and the
+`no_proxy` list, runs on a background thread, and degrades gracefully: when the window is
+narrow the city, then the region, are dropped so text is never clipped.
+
+Toggle the line with **显示公网 IP** in the context menu.
 
 ### Command line
 
