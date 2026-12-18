@@ -71,6 +71,7 @@ DEFAULT_CONFIG = {
     "size": 1.0,
     "show_graph": True,
     "show_ip": True,
+    "show_online": True,
     "topmost": True,
     "translucent": True,
     "auto_dim": False,
@@ -593,6 +594,7 @@ class LatencyWidget(tk.Tk):
     HEIGHT = 84      # 标准尺寸、带曲线时的逻辑高度
     HEIGHT_BARE = 50  # 不带曲线时的逻辑高度
     IP_LINE = 13     # 显示 IP 时额外增加的一行高度
+    ONLINE_LINE = 13  # 显示持续在线时长时额外增加的一行高度
     HISTORY = 34
 
     def __init__(self, cfg: dict):
@@ -609,6 +611,7 @@ class LatencyWidget(tk.Tk):
         self.public_ip: str | None = None
         self.ip_location: str | None = None
         self.ip_error: str | None = None
+        self.online_since: float | None = None
         self.transparent = False
         self._hiding: float | None = None
         self._save_job = None
@@ -666,6 +669,7 @@ class LatencyWidget(tk.Tk):
         self.ip_monitor = IpMonitor(self)
         self.ip_monitor.start()
         self.after(120, self._poll)
+        self.after(1000, self._online_tick)
         self.after(15000, self._keep_on_top)
 
     # ---- 尺寸 ----
@@ -677,6 +681,8 @@ class LatencyWidget(tk.Tk):
         base = self.HEIGHT if self.cfg.get("show_graph", True) else self.HEIGHT_BARE
         if self.cfg.get("show_ip", True):
             base += self.IP_LINE
+        if self.cfg.get("show_online", True):
+            base += self.ONLINE_LINE
         return self.px(base)
 
     def width_px(self) -> int:
@@ -897,6 +903,9 @@ class LatencyWidget(tk.Tk):
         self.show_ip_var = tk.BooleanVar(value=bool(self.cfg.get("show_ip", True)))
         menu.add_checkbutton(label="显示公网 IP", variable=self.show_ip_var,
                              command=lambda: self._toggle_ip(self.show_ip_var.get()))
+        self.show_online_var = tk.BooleanVar(value=bool(self.cfg.get("show_online", True)))
+        menu.add_checkbutton(label="显示持续在线", variable=self.show_online_var,
+                             command=lambda: self._toggle_online(self.show_online_var.get()))
         self.topmost_var = tk.BooleanVar(value=bool(self.cfg.get("topmost", True)))
         menu.add_checkbutton(label="窗口置顶", variable=self.topmost_var,
                              command=lambda: self._toggle_topmost(self.topmost_var.get()))
@@ -943,6 +952,7 @@ class LatencyWidget(tk.Tk):
         self.last_ms = None
         self.last_error = None
         self.last_status = None
+        self.online_since = None
         self.render()
         self.monitor.refresh()
 
@@ -977,6 +987,15 @@ class LatencyWidget(tk.Tk):
         self.render()
         if self.cfg["show_ip"] and self.public_ip is None:
             self.ip_monitor.refresh()
+
+    def _toggle_online(self, value: bool | None = None) -> None:
+        if value is None:
+            value = not bool(self.cfg.get("show_online", True))
+        self.cfg["show_online"] = bool(value)
+        save_config(self.cfg)
+        self.canvas.configure(height=self.height_px())
+        self.geometry(f"+{self._clamp(self.winfo_x())}+{self._clamp_y(self.winfo_y())}")
+        self.render()
 
     def _refresh_all(self) -> None:
         self.monitor.refresh()
@@ -1076,6 +1095,8 @@ class LatencyWidget(tk.Tk):
                     self.last_ms = round(ms, 1)
                     self.last_status = status
                     self.last_error = None
+                    if self.online_since is None:
+                        self.online_since = time.monotonic()
                     self.history.append(ms)
                 elif kind == "ip":
                     self.public_ip = payload[0]
@@ -1088,11 +1109,29 @@ class LatencyWidget(tk.Tk):
                 else:
                     self.last_error = describe_error(payload[0])
                     self.last_status = None
+                    self.online_since = None
                     self.history.append(None)
                 self.render()
         except queue.Empty:
             pass
         self.after(150, self._poll)
+
+    def _online_tick(self) -> None:
+        if getattr(self, "_closing", False):
+            return
+        if self.online_since is not None and self.cfg.get("show_online", True):
+            self.render()
+        self.after(1000, self._online_tick)
+
+    @staticmethod
+    def _format_duration(seconds: float) -> str:
+        seconds = max(0, int(seconds))
+        days, rem = divmod(seconds, 86400)
+        hours, rem = divmod(rem, 3600)
+        minutes, secs = divmod(rem, 60)
+        if days:
+            return f"{days}天 {hours:02d}:{minutes:02d}:{secs:02d}"
+        return f"{hours:02d}:{minutes:02d}:{secs:02d}"
 
     def _color(self) -> str:
         if self.last_error:
@@ -1204,7 +1243,9 @@ class LatencyWidget(tk.Tk):
                       font=self.f_footer)
 
         # 公网出口 IP + 归属地（放在说明行下方新增的那一行）
+        line_y = foot_y
         if show_ip:
+            line_y += self.px(self.IP_LINE)
             if self.public_ip:
                 ip_text = self._compose_ip_line(cw - pad * 2)
                 ip_color = MUTED
@@ -1215,8 +1256,25 @@ class LatencyWidget(tk.Tk):
             else:
                 ip_text = "IP 查询中"
                 ip_color = WAIT_COLOR
-            c.create_text(pad, ch - pad - self.px(9), text=ip_text, anchor="nw",
+            c.create_text(pad, line_y, text=ip_text, anchor="nw",
                           fill=ip_color, font=self.f_footer)
+
+        # 持续在线时长：从最近一次成功测量开始计时，失败后归零
+        if self.cfg.get("show_online", True):
+            line_y += self.px(self.ONLINE_LINE)
+            if self.online_since is not None:
+                elapsed = time.monotonic() - self.online_since
+                online_text = f"持续在线 {self._format_duration(elapsed)}"
+                online_color = MUTED
+            elif self.last_error:
+                online_text = "当前离线"
+                online_color = ERR_COLOR
+            else:
+                online_text = "持续在线 --:--:--"
+                online_color = WAIT_COLOR
+            online_text = self._fit_text(online_text, cw - pad * 2 - self.px(2), self.f_footer)
+            c.create_text(pad, line_y, text=online_text, anchor="nw",
+                          fill=online_color, font=self.f_footer)
 
     def _compose_ip_line(self, max_width: int) -> str:
         """拼 IP + 归属地；窗口太窄时逐级放弃城市、省州，保证不裁字。"""

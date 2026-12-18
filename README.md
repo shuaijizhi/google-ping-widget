@@ -18,6 +18,7 @@ Windows · Python 3.9+ · 仅用标准库 · 零第三方依赖
   - 柱色 = 延迟档位：绿 <150 · 黄 <350 · 橙 <700 · 红 ≥700 ms
 - **自动配色**：大号数字按延迟变色，右侧显示这段历史的平均值
 - **公网出口 IP + 归属地**：底部显示当前 Google 看到的出口 IP 及其归属地（国家/省州/城市），走系统代理查询，每 5 分钟刷新一次，双击可立即刷新
+- **持续在线时长**：底部显示已经连续在线多久（`时:分:秒`，超过一天显示天数），每秒刷新；任何一次测量失败后归零，恢复连通后重新计时
 - **跟随系统代理**：自动读取 Windows 代理设置，支持 HTTP CONNECT 隧道
 - **可缩放**：小 / 标准 / 大 / 特大四档，也能 `Ctrl` + 滚轮平滑缩放（0.7×–2.0×），重启后保持
 - **无边框圆角窗**，可置顶，支持半透明和闲置自动淡出
@@ -47,6 +48,7 @@ Windows · Python 3.9+ · 仅用标准库 · 零第三方依赖
 - **窗口大小** —— 小 / 标准 / 大 / 特大
 - **显示曲线** —— 开关历史柱状图
 - **显示公网 IP** —— 开关底部的出口 IP 和归属地行
+- **显示持续在线** —— 开关底部的持续在线时长行
 - **窗口置顶** / **半透明** / **闲置时淡出**
 - **开机自启**
 - **重置到右上角** / **退出**
@@ -166,6 +168,7 @@ history graph, latency-based coloring, and proxy awareness.
   - bar color = tier: green <150 · yellow <350 · orange <700 · red ≥700 ms
 - **Auto color-coded** number, plus a rolling average
 - **Public exit IP + location** — the IP Google sees plus its country/region/city, refreshed every 5 minutes through the system proxy (double-click to refresh)
+- **Continuous online time** — how long the connection has been continuously up (`HH:MM:SS`, or days + time); ticks every second and resets to zero on any failed measurement, restarting once it reconnects
 - **Proxy aware** — follows Windows system proxy settings, including CONNECT tunnels
 - **Resizable** — Small / Standard / Large / Extra-large presets, or `Ctrl` + scroll for
   smooth zoom (0.7×–2.0×). Remembered across restarts.
@@ -210,7 +213,7 @@ exit IP than the one reaching Google. Everything honors the Windows proxy settin
 `no_proxy` list, runs on a background thread, and degrades gracefully: when the window is
 narrow the city, then the region, are dropped so text is never clipped.
 
-Toggle the line with **显示公网 IP** in the context menu.
+Toggle the line with **显示公网 IP** in the context menu. The continuous online time line below it can be toggled with **显示持续在线**.
 
 ### Command line
 
