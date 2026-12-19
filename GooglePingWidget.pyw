@@ -65,6 +65,9 @@ SIZE_MIN, SIZE_MAX = 0.7, 2.0
 GRAPH_FULL_MS = 700.0
 GRAPH_GUIDE_MS = 350
 
+# 掉线后在这个时间内重连成功，仍算持续在线
+ONLINE_GRACE_SECONDS = 300.0
+
 DEFAULT_CONFIG = {
     "url": DEFAULT_TARGET,
     "interval": 2.0,
@@ -612,6 +615,7 @@ class LatencyWidget(tk.Tk):
         self.ip_location: str | None = None
         self.ip_error: str | None = None
         self.online_since: float | None = None
+        self.offline_since: float | None = None
         self.transparent = False
         self._hiding: float | None = None
         self._save_job = None
@@ -953,6 +957,7 @@ class LatencyWidget(tk.Tk):
         self.last_error = None
         self.last_status = None
         self.online_since = None
+        self.offline_since = None
         self.render()
         self.monitor.refresh()
 
@@ -1095,8 +1100,14 @@ class LatencyWidget(tk.Tk):
                     self.last_ms = round(ms, 1)
                     self.last_status = status
                     self.last_error = None
+                    now = time.monotonic()
                     if self.online_since is None:
-                        self.online_since = time.monotonic()
+                        self.online_since = now
+                    elif (self.offline_since is not None
+                          and now - self.offline_since > ONLINE_GRACE_SECONDS):
+                        # 掉线超过 5 分钟，重新开始计算持续在线时长
+                        self.online_since = now
+                    self.offline_since = None
                     self.history.append(ms)
                 elif kind == "ip":
                     self.public_ip = payload[0]
@@ -1109,7 +1120,8 @@ class LatencyWidget(tk.Tk):
                 else:
                     self.last_error = describe_error(payload[0])
                     self.last_status = None
-                    self.online_since = None
+                    if self.online_since is not None and self.offline_since is None:
+                        self.offline_since = time.monotonic()
                     self.history.append(None)
                 self.render()
         except queue.Empty:
@@ -1119,7 +1131,8 @@ class LatencyWidget(tk.Tk):
     def _online_tick(self) -> None:
         if getattr(self, "_closing", False):
             return
-        if self.online_since is not None and self.cfg.get("show_online", True):
+        if (self.online_since is not None and self.offline_since is None
+                and self.cfg.get("show_online", True)):
             self.render()
         self.after(1000, self._online_tick)
 
@@ -1259,10 +1272,11 @@ class LatencyWidget(tk.Tk):
             c.create_text(pad, line_y, text=ip_text, anchor="nw",
                           fill=ip_color, font=self.f_footer)
 
-        # 持续在线时长：从最近一次成功测量开始计时，失败后归零
+        # 持续在线时长：从第一次成功测量开始计时；
+        # 掉线 5 分钟内重连不归零，超过 5 分钟则重新计时
         if self.cfg.get("show_online", True):
             line_y += self.px(self.ONLINE_LINE)
-            if self.online_since is not None:
+            if self.online_since is not None and self.offline_since is None:
                 elapsed = time.monotonic() - self.online_since
                 online_text = f"持续在线 {self._format_duration(elapsed)}"
                 online_color = MUTED
